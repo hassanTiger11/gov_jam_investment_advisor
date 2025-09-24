@@ -128,15 +128,12 @@ class SDBFinancialAdvisor:
         # Initialize the model
         self.model = genai.GenerativeModel('gemini-1.5-flash')
         
-        # Initialize database (try SQLite first, fallback to JSON)
+        # Initialize database (auto-detects environment and populates if needed)
         try:
-            # Get the project root directory (same level as current file)
-            project_root = os.path.dirname(os.path.abspath(__file__))
-            db_path = os.path.join(project_root, "database", "sdb_products.db")
-            self.db = SDBProductDatabase(db_path)
-            print("✅ Connected to SQLite database")
+            self.db = SDBProductDatabase()
+            print("✅ Database initialized and ready")
         except Exception as e:
-            print(f"⚠️  SQLite database not available ({str(e)}), using JSON files")
+            print(f"⚠️  Database not available ({str(e)}), using JSON files")
             from database.sdb_database import SDBProductDatabaseLegacy
             self.db = SDBProductDatabaseLegacy()
         
@@ -520,9 +517,18 @@ Start with a warm, professional welcome and begin the consultation process by as
             
             prompt += "\nPlease provide a helpful response:"
             
-            # Get response from Gemini
-            response = self.model.generate_content(prompt)
-            ai_response = response.text
+            # Get response from Gemini with error handling
+            try:
+                response = self.model.generate_content(prompt)
+                ai_response = response.text
+            except Exception as gemini_error:
+                error_msg = str(gemini_error)
+                if "429" in error_msg or "quota" in error_msg.lower():
+                    return "I apologize, but I've reached my daily quota limit for AI responses. Please try again tomorrow or contact support if you need immediate assistance. In the meantime, you can explore our products directly on our website."
+                elif "API key" in error_msg.lower():
+                    return "I apologize, but there's an issue with the AI service configuration. Please contact technical support."
+                else:
+                    return f"I apologize, but I'm experiencing technical difficulties. Please try again later or contact support. Error: {error_msg}"
             
             # Clean up response - remove language mentions
             ai_response = self.clean_response(ai_response)
@@ -536,7 +542,7 @@ Start with a warm, professional welcome and begin the consultation process by as
                 self.conversation_history = self.conversation_history[-20:]
             
             return ai_response
-            
+        
         except Exception as e:
             return f"Sorry, there was an error processing your request: {str(e)}. Please try again."
     
