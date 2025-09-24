@@ -1,0 +1,56 @@
+{
+  "products": [
+    {
+      "id": "personal_loan_1",
+      "name_ar": "التمويل الشخصي",
+      "name_en": "Personal Loan",
+      "category": "Individual Services",
+      "subcategory": "Personal Funding",
+      "description_ar": "تمويل شخصي مرن لاحتياجاتك المالية المختلفة",
+      "description_en": "Flexible personal financing for your various financial needs",
+      "features_ar": "مبلغ يصل إلى 500,000 ريال، فترة سداد تصل إلى 60 شهر، بدون كفيل",
+      "features_en": "Amount up to 500,000 SAR, repayment period up to 60 months, no guarantor required",
+      "target_audience": "Individuals",
+      "application_url": "https://sdb.gov.sa/personal-loan"
+    },
+    {
+      "id": "home_loan_1",
+      "name_ar": "التمويل العقاري",
+      "name_en": "Home Loan",
+      "category": "Individual Services",
+      "subcategory": "Real Estate Funding",
+      "description_ar": "تمويل لشراء أو بناء المسكن الأول",
+      "description_en": "Financing for purchasing or building your first home",
+      "features_ar": "مبلغ يصل إلى 1,000,000 ريال، فترة سداد تصل إلى 30 سنة، معدل فائدة تنافسي",
+      "features_en": "Amount up to 1,000,000 SAR, repayment period up to 30 years, competitive interest rate",
+      "target_audience": "Individuals",
+      "application_url": "https://sdb.gov.sa/home-loan"
+    },
+    {
+      "id": "sme_loan_1",
+      "name_ar": "تمويل المنشآت الصغيرة والمتوسطة",
+      "name_en": "SME Financing",
+      "category": "Corporate Services",
+      "subcategory": "SME Funding",
+      "description_ar": "تمويل متخصص للمنشآت الصغيرة والمتوسطة",
+      "description_en": "Specialized financing for small and medium enterprises",
+      "features_ar": "مبلغ يصل إلى 5,000,000 ريال، فترة سداد مرنة، دعم شامل",
+      "features_en": "Amount up to 5,000,000 SAR, flexible repayment, comprehensive support",
+      "target_audience": "Businesses",
+      "application_url": "https://sdb.gov.sa/sme-financing"
+    },
+    {
+      "id": "savings_1",
+      "name_ar": "برنامج الادخار",
+      "name_en": "Savings Program",
+      "category": "Individual Services",
+      "subcategory": "Savings Programs",
+      "description_ar": "برنامج ادخار مرن مع عوائد جذابة",
+      "description_en": "Flexible savings program with attractive returns",
+      "features_ar": "حد أدنى 100 ريال، عوائد شهرية، سحب مرن",
+      "features_en": "Minimum 100 SAR, monthly returns, flexible withdrawal",
+      "target_audience": "Individuals",
+      "application_url": "https://sdb.gov.sa/savings"
+    }
+  ]
+}

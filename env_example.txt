@@ -1,5 +1,9 @@
-# Gemini API Key (Required)
-GEMINI_API_KEY=your_gemini_api_key_here
+# FREE VERSION - No API keys needed!
+# This version uses Hugging Face's free inference API
+
+# Optional: Hugging Face API Token (for better rate limits)
+# Get free token at: https://huggingface.co/settings/tokens
+# HF_API_TOKEN=your_huggingface_token_here
 
 # Local PostgreSQL Database (Optional - for local development)
 # If not set, will fallback to SQLite

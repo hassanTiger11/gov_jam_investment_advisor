@@ -1,0 +1,22 @@
+{
+  "faq": [
+    {
+      "question_ar": "ما هي متطلبات التقديم؟",
+      "question_en": "What are the application requirements?",
+      "answer_ar": "تختلف المتطلبات حسب نوع المنتج المطلوب",
+      "answer_en": "Requirements vary depending on the product type",
+      "category": "General",
+      "product_id": "",
+      "tags": "requirements, application"
+    },
+    {
+      "question_ar": "كم يستغرق وقت الموافقة؟",
+      "question_en": "How long does approval take?",
+      "answer_ar": "عادة ما تستغرق العملية من 5-10 أيام عمل",
+      "answer_en": "The process usually takes 5-10 business days",
+      "category": "General",
+      "product_id": "",
+      "tags": "timeline, approval"
+    }
+  ]
+}

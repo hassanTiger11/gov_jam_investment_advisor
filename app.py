@@ -27,7 +27,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Import our SDB advisor
-from sdb_advisor import SDBFinancialAdvisor
+#from sdb_advisor import SDBFinancialAdvisor
+# Import our SDB advisor - FREE VERSION
+from sdb_advisor_free import SDBFinancialAdvisor
 
 # Global advisor instance
 advisor_instance = None
