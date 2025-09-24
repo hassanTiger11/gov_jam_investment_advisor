@@ -9,7 +9,6 @@ from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 from datetime import datetime
 from dotenv import load_dotenv
-import os
 
 try:
     import google.generativeai as genai
@@ -22,11 +21,11 @@ load_dotenv()
 
 # Import database interface
 try:
-    from sdb_database import SDBProductDatabase
+    from database.sdb_database import SDBProductDatabase
     DATABASE_AVAILABLE = True
 except ImportError:
     print("Warning: Database interface not available, using legacy JSON files")
-    from sdb_database import SDBProductDatabaseLegacy as SDBProductDatabase
+    from database.sdb_database import SDBProductDatabaseLegacy as SDBProductDatabase
     DATABASE_AVAILABLE = False
 
 @dataclass
@@ -131,11 +130,14 @@ class SDBFinancialAdvisor:
         
         # Initialize database (try SQLite first, fallback to JSON)
         try:
-            self.db = SDBProductDatabase("sdb_products.db")
+            # Get the project root directory (same level as current file)
+            project_root = os.path.dirname(os.path.abspath(__file__))
+            db_path = os.path.join(project_root, "database", "sdb_products.db")
+            self.db = SDBProductDatabase(db_path)
             print("✅ Connected to SQLite database")
         except Exception as e:
             print(f"⚠️  SQLite database not available ({str(e)}), using JSON files")
-            from sdb_database import SDBProductDatabaseLegacy
+            from database.sdb_database import SDBProductDatabaseLegacy
             self.db = SDBProductDatabaseLegacy()
         
         # Conversation history for memory

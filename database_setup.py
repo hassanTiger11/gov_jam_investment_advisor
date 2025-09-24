@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Dict, List, Any
 
 class SDBDatabaseSetup:
-    def __init__(self, db_path: str = "sdb_products.db"):
+    def __init__(self, db_path: str = "database/sdb_products.db"):
         self.db_path = db_path
         self.conn = None
         

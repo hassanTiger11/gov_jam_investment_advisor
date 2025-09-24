@@ -65,8 +65,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount static files
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# Note: No static files needed - templates have inline CSS/JS
 
 # Setup templates
 templates = Jinja2Templates(directory="templates")

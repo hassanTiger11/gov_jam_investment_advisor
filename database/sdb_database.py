@@ -413,10 +413,18 @@ class SDBProductDatabaseLegacy:
             print(f"Error loading {file_path}: {str(e)}")
             return []
     
-    def search_products(self, query: str, user_profile=None) -> List[Dict]:
+    def search_products(self, query: str, user_profile=None, limit: int = 5) -> List[Dict]:
         """Search products using simple text matching"""
         results = []
         query_lower = query.lower()
+        
+        # Check if this is a comprehensive request
+        comprehensive_keywords = ['all', 'list', 'services', 'products', 'everything', 'complete',
+                                  'جميع', 'قائمة', 'خدمات', 'منتجات', 'كل', 'كامل']
+        
+        if any(keyword in query_lower for keyword in comprehensive_keywords):
+            # For comprehensive requests, return all products
+            return self.products
         
         for product in self.products:
             score = 0
@@ -445,9 +453,9 @@ class SDBProductDatabaseLegacy:
         
         # Sort by score and return top results
         results.sort(key=lambda x: x.get('search_score', 0), reverse=True)
-        return results[:3]
+        return results[:limit]
     
-    def search_faq(self, query: str) -> List[Dict]:
+    def search_faq(self, query: str, limit: int = 2) -> List[Dict]:
         """Search FAQ using simple text matching"""
         results = []
         query_lower = query.lower()
@@ -473,4 +481,8 @@ class SDBProductDatabaseLegacy:
         
         # Sort by score and return top results
         results.sort(key=lambda x: x.get('search_score', 0), reverse=True)
-        return results[:2]
+        return results[:limit]
+    
+    def get_all_products(self) -> List[Dict]:
+        """Get all products from JSON data"""
+        return self.products
