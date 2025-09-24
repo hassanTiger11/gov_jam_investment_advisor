@@ -169,7 +169,10 @@ async def chat_with_advisor(
                     "id": p.get("product_id"),
                     "name": p.get("name_en", p.get("name_ar")),
                     "category": p.get("category"),
-                    "description": p.get("description_en", p.get("description_ar"))[:200] + "..." if len(p.get("description_en", p.get("description_ar", ""))) > 200 else p.get("description_en", p.get("description_ar", ""))
+                    "description": p.get("description_en", p.get("description_ar"))[:200] + "..." if len(p.get("description_en", p.get("description_ar", ""))) > 200 else p.get("description_en", p.get("description_ar", "")),
+                    "application_url": p.get("application_url", ""),
+                    "eligibility": p.get("eligibility", {}),
+                    "financial_terms": p.get("financial_terms", {})
                 }
                 for p in relevant_products
             ]

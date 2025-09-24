@@ -82,6 +82,15 @@ class SDBProductDatabase:
     
     def search_products(self, query: str, user_profile=None, limit: int = 5) -> List[Dict[str, Any]]:
         """Search products based on query and user profile"""
+        
+        # Check if this is a comprehensive request
+        comprehensive_keywords = ['all', 'list', 'services', 'products', 'everything', 'complete',
+                                 'جميع', 'قائمة', 'خدمات', 'منتجات', 'كل', 'كامل']
+        
+        if any(keyword in query.lower() for keyword in comprehensive_keywords):
+            # For comprehensive requests, return all products
+            return self.get_all_products()
+        
         search_terms = query.lower().split()
         
         # Build search query
@@ -334,6 +343,50 @@ class SDBProductDatabase:
         results = self._execute_query(query, (product_id,))
         
         return [dict(row) for row in results]
+    
+    def get_all_products(self) -> List[Dict[str, Any]]:
+        """Get all products from the database"""
+        query = """
+            SELECT p.*, 
+                   c.category_name_ar, c.category_name_en,
+                   GROUP_CONCAT(DISTINCT ec.criteria_type || ': ' || ec.criteria_value) as eligibility,
+                   GROUP_CONCAT(DISTINCT ft.term_type || ': ' || ft.min_value || '-' || ft.max_value || ' ' || ft.currency) as financial_terms
+            FROM products p
+            LEFT JOIN categories c ON p.category = c.category_name_en
+            LEFT JOIN eligibility_criteria ec ON p.product_id = ec.product_id
+            LEFT JOIN financial_terms ft ON p.product_id = ft.product_id
+            GROUP BY p.product_id
+            ORDER BY p.category, p.name_en
+        """
+        
+        results = self._execute_query(query)
+        
+        # Convert to list of dictionaries with proper structure
+        products = []
+        for row in results:
+            product_dict = dict(row)
+            
+            # Parse eligibility if exists
+            if product_dict.get('eligibility'):
+                eligibility_dict = {}
+                for item in product_dict['eligibility'].split(','):
+                    if ':' in item:
+                        key, value = item.split(':', 1)
+                        eligibility_dict[key.strip()] = value.strip()
+                product_dict['eligibility'] = eligibility_dict
+            
+            # Parse financial terms if exists
+            if product_dict.get('financial_terms'):
+                financial_dict = {}
+                for item in product_dict['financial_terms'].split(','):
+                    if ':' in item:
+                        key, value = item.split(':', 1)
+                        financial_dict[key.strip()] = value.strip()
+                product_dict['financial_terms'] = financial_dict
+            
+            products.append(product_dict)
+        
+        return products
     
     def close(self):
         """Close database connection"""

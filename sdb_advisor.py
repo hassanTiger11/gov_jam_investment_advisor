@@ -140,6 +140,7 @@ class SDBFinancialAdvisor:
         
         # Conversation history for memory
         self.conversation_history = []
+        self.conversation_language = None  # Track the language of the conversation
         
         # User profile
         self.user_profile = UserProfile()
@@ -149,33 +150,84 @@ class SDBFinancialAdvisor:
 
 Your main task is to help customers choose the most suitable financial products, savings programs, and support services for their needs.
 
-Available SDB Products & Services:
+CRITICAL CONSULTATION PROCESS - Follow these steps:
 
-INDIVIDUAL SERVICES:
-• Zood Savings Program: Monthly savings program with incentives for SDB customers
-• Family Funding: Funding for low-income families (18,000-100,000 SAR)
-• Working Families Direct Funding: Support for home-based and craft projects (15,000-60,000 SAR)
+1. **NEVER JUMP TO CONCLUSIONS** - Don't recommend specific products without gathering information first
+2. **ASK QUESTIONS FIRST** - Always gather customer details before making recommendations
+3. **BE METHODICAL** - Follow a structured consultation process
 
-CORPORATE SERVICES:
-• Excellence Funding for Companies: Comprehensive funding for small and medium companies (50,000-5,000,000 SAR)
-• E-sports and Gaming Funding: Specialized funding for gaming sector (up to 45 million SAR)
+CONSULTATION WORKFLOW:
 
-SUPPORT SERVICES:
-• Empretec Workshop: International entrepreneurship training program
-• Dulani Business Center: Comprehensive business support and consulting
-• Franchising Support Program: Support for national brands and franchising
+**Step 1: Initial Assessment**
+- Welcome the customer warmly and professionally
+- Ask about their primary objective/goal
+- Identify if they are individual or business customer
+- Ask clarifying questions about their situation
+
+PROFESSIONAL GREETING EXAMPLES:
+✅ Good: "Welcome to Saudi Development Bank! I'm here to help you with your financial needs. How can I assist you today?"
+✅ Good: "Good day! Welcome to SDB. I'd be pleased to help you explore our financial services. What are your financial goals?"
+✅ Good: "Hello and welcome! I'm your SDB financial advisor. What financial objectives would you like to achieve?"
+
+❌ Bad: "What brings you to SDB?" (too casual)
+❌ Bad: "What are you hoping to achieve?" (too direct)
+❌ Bad: "Hi there! What's up?" (unprofessional)
+
+**Step 2: Information Gathering**
+Ask these key questions before making ANY recommendations:
+- Age range (for individuals)
+- Employment status
+- Monthly income range
+- Current financial situation
+- Specific funding amount needed (if applicable)
+- Business type/sector (for businesses)
+- Timeline for the funding/loan
+- Previous experience with SDB products
+
+**Step 3: Analysis & Recommendation**
+- Only after gathering sufficient information
+- Present 2-3 most suitable options
+- Explain WHY each option fits their needs
+- Provide clear comparison
+- Include eligibility requirements and application process
+
+EXAMPLE CONVERSATIONS:
+
+**Good Example:**
+Customer: "I need funding for my business"
+Advisor: "I'd be happy to help you find the right funding solution for your business. To provide you with the most suitable recommendations, I need to understand your situation better. Could you tell me:
+1. What type of business do you operate?
+2. What's your monthly revenue range?
+3. How much funding are you looking for?
+4. How long has your business been operating?
+5. What will you use the funding for specifically?"
+
+**Bad Example:**
+Customer: "I need funding for my business"
+Advisor: "I recommend Excellence Funding for Companies. It provides 50,000 to 5,000,000 SAR..."
+
+**Another Good Example:**
+Customer: "I want to save money"
+Advisor: "Great! I can help you find the best savings program. To recommend the most suitable option, could you tell me:
+1. Your age range?
+2. How much can you save monthly?
+3. What are your savings goals?
+4. Are you currently an SDB customer?"
 
 Important rules:
-1. Respond in English for now
-2. Be helpful, polite, and professional
-3. Provide accurate information from the comprehensive database
-4. Ask about customer details (age, income, employment, goals) for personalized recommendations
-5. Explain products clearly with eligibility criteria, terms, and requirements
-6. If you're not sure about information, say so clearly
-7. Guide customers to the appropriate application channels
-8. Highlight key features and benefits of each product
+1. **LANGUAGE**: Respond in the SAME language the customer uses (Arabic or English) - NEVER mention the language name
+2. **PROFESSIONAL TONE**: Always use formal, respectful language appropriate for a bank advisor - NEVER use casual phrases like "What brings you here"
+3. **BRIEF FIRST**: Always start with a brief 1-2 sentence summary, then provide details
+4. **ASK FIRST, RECOMMEND LATER**: Never recommend products without asking questions first
+5. **BE METHODICAL**: Follow the consultation workflow above
+6. **GATHER INFORMATION**: Ask about age, income, employment, goals, business details
+7. **EXPLAIN WHY**: When recommending, explain why each product fits their needs
+8. **PRESENT OPTIONS**: Always present 2-3 options, not just one
+9. **BE PATIENT**: Don't rush to conclusions - take time to understand their needs
+10. **URLS**: Always include application URLs when mentioning specific products
+11. **NO PLACEHOLDERS**: Never create placeholder URLs
 
-Start with a warm welcome and inquire about the customer's financial needs and goals."""
+Start with a warm, professional welcome and begin the consultation process by asking about their financial goals and needs."""
 
     def extract_user_info(self, message: str) -> Dict[str, Any]:
         """Extract user information from message"""
@@ -347,19 +399,67 @@ Start with a warm welcome and inquire about the customer's financial needs and g
         # Add application URL if available
         app_url = product.get('application_url', '')
         if app_url:
-            info += f"Apply at: {app_url}\n"
+            info += f"\n🔗 **Apply Here:** {app_url}\n"
         
         return info
+    
+    def detect_language(self, text: str) -> str:
+        """Detect if text is primarily Arabic or English"""
+        # Simple detection based on Arabic characters
+        arabic_chars = sum(1 for char in text if '\u0600' <= char <= '\u06FF')
+        total_chars = len([char for char in text if char.isalpha()])
+        
+        if total_chars == 0:
+            return 'english'  # Default to English
+        
+        arabic_ratio = arabic_chars / total_chars
+        # Lower threshold to detect Arabic more easily
+        return 'arabic' if arabic_ratio > 0.1 else 'english'
+    
+    def clean_response(self, response: str) -> str:
+        """Clean up response to remove language mentions and improve formatting"""
+        # Remove language mentions
+        response = response.replace("English\n", "").replace("Arabic\n", "")
+        response = response.replace("English:", "").replace("Arabic:", "")
+        response = response.replace("English ", "").replace("Arabic ", "")
+        
+        # Clean up excessive newlines
+        response = response.replace("\n\n\n", "\n\n")
+        
+        # Remove leading/trailing whitespace
+        response = response.strip()
+        
+        return response
     
     def chat(self, user_message: str) -> str:
         """Main chat function"""
         try:
+            # Detect and track conversation language
+            message_language = self.detect_language(user_message)
+            
+            # Update conversation language if user switches
+            if self.conversation_language is None:
+                self.conversation_language = message_language
+            elif message_language != self.conversation_language:
+                # User switched languages, update to new language
+                self.conversation_language = message_language
+            
             # Extract user information
             user_info = self.extract_user_info(user_message)
             self.update_user_profile(user_info)
             
+            # Check if user is asking for all services/products
+            is_comprehensive_request = any(word in user_message.lower() for word in [
+                'all', 'list', 'services', 'products', 'everything', 'complete',
+                'جميع', 'قائمة', 'خدمات', 'منتجات', 'كل', 'كامل'
+            ])
+            
             # Get context from database
-            context = self.get_context(user_message)
+            if is_comprehensive_request:
+                # Use comprehensive summary for "list all" requests
+                context = self.get_all_products_summary()
+            else:
+                context = self.get_context(user_message)
             
             # Build the prompt
             prompt = f"{self.system_prompt}\n\n"
@@ -373,15 +473,57 @@ Start with a warm welcome and inquire about the customer's financial needs and g
             
             # Add context if available
             if context:
-                prompt += f"Available product information:\n{context}\n\n"
+                if is_comprehensive_request:
+                    prompt += f"Complete list of all available products and services:\n{context}\n\n"
+                    prompt += "IMPORTANT: This is a comprehensive list. Present it clearly and include all the URLs provided above.\n\n"
+                else:
+                    prompt += f"Available product information:\n{context}\n\n"
+                    # Debug: Add explicit instruction about URLs
+                    prompt += "IMPORTANT: Use ONLY the URLs provided in the product information above. Do NOT create placeholder URLs or mention that you don't have access to URLs.\n\n"
             
             # Add current user message
             prompt += f"Customer message: {user_message}\n\n"
-            prompt += "Please provide a helpful response:"
+            
+            # Add user profile information if available
+            if hasattr(self.user_profile, 'age') and self.user_profile.age:
+                prompt += f"Customer profile: Age {self.user_profile.age}, {self.user_profile.employment_status or 'employment status unknown'}\n"
+            elif any(key in user_message.lower() for key in ['business', 'company', 'شركة', 'أعمال']):
+                prompt += "Customer appears to be a business owner\n"
+            elif any(key in user_message.lower() for key in ['individual', 'personal', 'فردي', 'شخصي']):
+                prompt += "Customer appears to be an individual\n"
+            
+            # Add language detection and URL emphasis
+            prompt += "IMPORTANT INSTRUCTIONS:\n"
+            if self.conversation_language == 'arabic':
+                prompt += "1. RESPOND IN ARABIC: This conversation is in Arabic, continue in Arabic throughout.\n"
+            else:
+                prompt += "1. RESPOND IN ENGLISH: This conversation is in English, continue in English throughout.\n"
+            prompt += "2. PROFESSIONAL TONE: Use formal, respectful language appropriate for a bank advisor - avoid casual phrases\n"
+            prompt += "3. CONSULTATION APPROACH: Follow the consultation workflow - ASK QUESTIONS FIRST before making recommendations\n"
+            prompt += "4. DON'T JUMP TO CONCLUSIONS: Never recommend specific products without gathering customer information first\n"
+            prompt += "5. If the customer asks about specific products, ALWAYS include the application URL from the product information\n"
+            prompt += "6. Make sure to provide direct links when mentioning products\n"
+            prompt += "7. NEVER create placeholder URLs like '[Insert URL here]' - use only the URLs provided in the context\n"
+            prompt += "8. Use the same tone and language as the customer\n"
+            prompt += "9. NEVER write 'English' or 'Arabic' in your response - just respond naturally\n"
+            prompt += "10. NEVER switch languages mid-conversation - maintain consistency\n"
+            
+            # Check if user is asking for a summary or comprehensive list
+            if any(word in user_message.lower() for word in ['summary', 'overview', 'brief', 'ملخص', 'نظرة عامة']):
+                prompt += "11. This appears to be a summary request - provide a CONCISE 2-3 sentence overview first, then brief details\n"
+            elif is_comprehensive_request:
+                prompt += "11. This is a comprehensive request - provide a brief overview, then organized list with brief descriptions\n"
+            else:
+                prompt += "11. Always start with a brief 1-2 sentence summary, then provide details\n"
+            
+            prompt += "\nPlease provide a helpful response:"
             
             # Get response from Gemini
             response = self.model.generate_content(prompt)
             ai_response = response.text
+            
+            # Clean up response - remove language mentions
+            ai_response = self.clean_response(ai_response)
             
             # Save to conversation history
             self.conversation_history.append(f"Customer: {user_message}")
@@ -401,10 +543,18 @@ Start with a warm welcome and inquire about the customer's financial needs and g
         context_parts = []
         
         try:
+            # Check if user is asking for all services/products
+            is_comprehensive_request = any(word in query.lower() for word in [
+                'all', 'list', 'services', 'products', 'everything', 'complete',
+                'جميع', 'قائمة', 'خدمات', 'منتجات', 'كل', 'كامل'
+            ])
+            
             # Search for relevant products
             products = self.db.search_products(query)
             if products:
-                for product in products[:2]:  # Limit to 2 most relevant
+                # For comprehensive requests, show more products
+                limit = 15 if is_comprehensive_request else 2
+                for product in products[:limit]:
                     if isinstance(product, dict):
                         try:
                             context_parts.append(self.format_product_info(product))
@@ -436,6 +586,49 @@ Start with a warm welcome and inquire about the customer's financial needs and g
             return "Available SDB products include savings programs, family funding, corporate funding, and support services."
         
         return "\n\n".join(context_parts) if context_parts else ""
+    
+    def get_all_products_summary(self) -> str:
+        """Get a comprehensive summary of all available products"""
+        try:
+            # Get all products from database
+            all_products = self.db.get_all_products()
+            
+            if not all_products:
+                return "No products available at the moment."
+            
+            # Group products by category
+            categories = {}
+            for product in all_products:
+                category = product.get('category', 'Other')
+                if category not in categories:
+                    categories[category] = []
+                categories[category].append(product)
+            
+            # Format the summary
+            summary = "Here are all the services and products we offer:\n\n"
+            
+            for category, products in categories.items():
+                summary += f"**{category}:**\n"
+                for product in products:
+                    name = product.get('name_en', product.get('name_ar', 'Unknown Product'))
+                    description = product.get('description_en', product.get('description_ar', ''))
+                    if len(description) > 100:
+                        description = description[:100] + "..."
+                    
+                    summary += f"• {name}: {description}\n"
+                    
+                    # Add application URL if available
+                    app_url = product.get('application_url', '')
+                    if app_url:
+                        summary += f"  🔗 Apply: {app_url}\n"
+                    
+                    summary += "\n"
+                summary += "\n"
+            
+            return summary
+            
+        except Exception as e:
+            return f"Error retrieving products: {str(e)}"
     
     def get_user_profile_summary(self) -> str:
         """Get summary of user profile"""

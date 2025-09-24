@@ -511,6 +511,25 @@
                 item.appendChild(name);
                 item.appendChild(category);
                 item.appendChild(description);
+                
+                // Add application URL if available
+                if (product.application_url) {
+                    const urlDiv = document.createElement('div');
+                    urlDiv.className = 'product-url';
+                    urlDiv.style.marginTop = '0.5rem';
+                    
+                    const urlLink = document.createElement('a');
+                    urlLink.href = product.application_url;
+                    urlLink.target = '_blank';
+                    urlLink.rel = 'noopener noreferrer';
+                    urlLink.textContent = '🔗 Apply Here';
+                    urlLink.style.color = '#19c37d';
+                    urlLink.style.textDecoration = 'none';
+                    urlLink.style.fontWeight = '600';
+                    
+                    urlDiv.appendChild(urlLink);
+                    item.appendChild(urlDiv);
+                }
                 section.appendChild(item);
             });
 
