@@ -12,6 +12,7 @@ python-dotenv>=1.0.0
 # AI/ML dependencies
 huggingface_hub>=0.20.0
 langchain-huggingface>=0.0.1
+langchain-google-genai>=1.0.0
 langchain>=0.1.0
 
 # Database dependencies

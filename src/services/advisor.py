@@ -19,10 +19,18 @@ try:
     HF_AVAILABLE = True
 except ImportError:
     HF_AVAILABLE = False
-    print("Warning: langchain-huggingface not available, using rule-based responses only")
+    print("Warning: langchain-huggingface not available")
+
+try:
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    GEMINI_AVAILABLE = True
+except ImportError:
+    GEMINI_AVAILABLE = False
+    print("Warning: langchain-google-genai not available")
 
 from .database import SDBDatabase
 from models.schemas import UserProfile
+from prompts.sdb_system_prompt import get_sdb_system_prompt
 
 
 class SDBFinancialAdvisor:
@@ -32,12 +40,14 @@ class SDBFinancialAdvisor:
         # Initialize database
         self.db = SDBDatabase()
         
-        # Initialize AI client with DeepSeek-R1
+        # Initialize AI client - DeepSeek as default, Gemini as fallback
+        self.gemini_token = os.getenv('GEMINI_API_TOKEN', '')
         self.hf_token = os.getenv('HF_API_TOKEN', '')
         self.chat_model = None
         self.ai_failure_count = 0
         self.ai_disabled_until = None
         
+        # Try DeepSeek first (default)
         if HF_AVAILABLE and self.hf_token:
             try:
                 # Set the Hugging Face API token for the environment
@@ -50,7 +60,7 @@ class SDBFinancialAdvisor:
                     max_new_tokens=512,
                     do_sample=False,
                     repetition_penalty=1.03,
-                    provider="auto",  # let Hugging Face choose the best provider
+                    provider="auto",
                 )
                 self.chat_model = ChatHuggingFace(llm=llm)
                 print("✅ DeepSeek-R1 initialized successfully")
@@ -58,8 +68,25 @@ class SDBFinancialAdvisor:
             except Exception as e:
                 print(f"⚠️ Failed to initialize DeepSeek-R1: {e}")
                 self.chat_model = None
-        else:
-            print("⚠️ AI not available, using rule-based responses")
+        
+        # Fallback to Gemini if DeepSeek fails
+        if not self.chat_model and GEMINI_AVAILABLE and self.gemini_token:
+            try:
+                print("🤖 Initializing Gemini as fallback...")
+                self.chat_model = ChatGoogleGenerativeAI(
+                    model="gemini-1.5-flash",
+                    google_api_key=self.gemini_token,
+                    temperature=0.7,
+                    max_output_tokens=1024
+                )
+                print("✅ Gemini initialized successfully")
+                
+            except Exception as e:
+                print(f"⚠️ Failed to initialize Gemini: {e}")
+                self.chat_model = None
+        
+        if not self.chat_model:
+            print("⚠️ No AI model available, using rule-based responses")
         
         # Conversation tracking
         self.conversation_history = []
@@ -67,20 +94,7 @@ class SDBFinancialAdvisor:
         self.user_profile = UserProfile()
         
         # System prompt
-        self.system_prompt = """You are a professional financial advisor for Saudi Development Bank (SDB).
-
-RESPOND DIRECTLY. NO EXPLANATIONS. NO META-COMMENTARY.
-
-Customer: "Hello"
-Response: "Welcome to Saudi Development Bank! How can I help you today?"
-
-Customer: "I need a business loan"
-Response: "I'd be happy to help with business financing. What type of loan do you need?"
-
-Customer: "I want to save money"
-Response: "Great! I can help with our savings programs. What are your savings goals?"
-
-You are a financial advisor. Respond directly. No explanations of rules or thinking process."""
+        self.system_prompt = get_sdb_system_prompt()
 
     def detect_language(self, text: str) -> str:
         """Detect if text is primarily Arabic or English"""
@@ -103,10 +117,62 @@ You are a financial advisor. Respond directly. No explanations of rules or think
         if age_match:
             info['age'] = int(age_match.group(1))
         
-        # Extract income
-        income_match = re.search(r'(\d+)\s*(?:ريال|ألف|SAR|thousand)', message)
-        if income_match:
-            info['monthly_income'] = float(income_match.group(1))
+        # Extract income/revenue
+        income_patterns = [
+            r'(\d+(?:\.\d+)?)\s*(?:million|مليون|m)',
+            r'(\d+(?:\.\d+)?)\s*(?:thousand|ألف|k)',
+            r'(\d+(?:\.\d+)?)\s*(?:ريال|SAR)',
+            r'(\d+(?:\.\d+)?)\s*(?:revenue|income|دخل|إيرادات)'
+        ]
+        
+        for pattern in income_patterns:
+            match = re.search(pattern, message_lower)
+            if match:
+                value = float(match.group(1))
+                if 'million' in pattern or 'مليون' in pattern or 'm' in pattern:
+                    info['annual_revenue'] = value * 1000000
+                elif 'thousand' in pattern or 'ألف' in pattern or 'k' in pattern:
+                    info['annual_revenue'] = value * 1000
+                else:
+                    info['annual_revenue'] = value
+                break
+        
+        # Extract loan amount
+        loan_patterns = [
+            r'(\d+(?:\.\d+)?)\s*(?:million|مليون|m)',
+            r'(\d+(?:\.\d+)?)\s*(?:thousand|ألف|k)',
+            r'(\d+(?:\.\d+)?)\s*(?:loan|قرض|financing|تمويل)'
+        ]
+        
+        for pattern in loan_patterns:
+            match = re.search(pattern, message_lower)
+            if match:
+                value = float(match.group(1))
+                if 'million' in pattern or 'مليون' in pattern or 'm' in pattern:
+                    info['loan_amount'] = value * 1000000
+                elif 'thousand' in pattern or 'ألف' in pattern or 'k' in pattern:
+                    info['loan_amount'] = value * 1000
+                else:
+                    info['loan_amount'] = value
+                break
+        
+        # Extract company size (employees)
+        employee_match = re.search(r'(\d+)\s*(?:employees?|موظف|عامل)', message_lower)
+        if employee_match:
+            info['company_size'] = int(employee_match.group(1))
+        
+        # Extract industry
+        industry_keywords = {
+            'it': ['it', 'technology', 'software', 'tech', 'consulting', 'تكنولوجيا', 'تقنية'],
+            'retail': ['retail', 'store', 'shop', 'بيع', 'متجر'],
+            'manufacturing': ['manufacturing', 'production', 'صناعة', 'إنتاج'],
+            'services': ['services', 'consulting', 'خدمات', 'استشارات']
+        }
+        
+        for industry, keywords in industry_keywords.items():
+            if any(keyword in message_lower for keyword in keywords):
+                info['industry'] = industry
+                break
         
         # Extract employment status
         if any(word in message_lower for word in ['موظف', 'عمل', 'وظيفة', 'employed', 'employee']):
@@ -115,6 +181,19 @@ You are a financial advisor. Respond directly. No explanations of rules or think
             info['employment_status'] = 'متقاعد' if self.detect_language(message) == 'arabic' else 'retired'
         elif any(word in message_lower for word in ['طالب', 'دراسة', 'student']):
             info['employment_status'] = 'طالب' if self.detect_language(message) == 'arabic' else 'student'
+        
+        # Extract loan purpose
+        purpose_keywords = {
+            'operations': ['operations', 'operational', 'opex', 'تشغيل', 'تشغيلي'],
+            'expansion': ['expansion', 'expand', 'growth', 'توسع', 'نمو'],
+            'equipment': ['equipment', 'machinery', 'machines', 'معدات', 'آلات'],
+            'working_capital': ['working capital', 'capital', 'رأس مال', 'رأس المال']
+        }
+        
+        for purpose, keywords in purpose_keywords.items():
+            if any(keyword in message_lower for keyword in keywords):
+                info['loan_purpose'] = purpose
+                break
         
         return info
     
@@ -125,10 +204,18 @@ You are a financial advisor. Respond directly. No explanations of rules or think
                 setattr(self.user_profile, key, value)
     
     def get_context(self, query: str) -> str:
-        """Get relevant context from database"""
+        """Get relevant context from database and conversation history"""
         context_parts = []
         
         try:
+            # Add conversation history context
+            if self.conversation_history:
+                context_parts.append("Previous conversation context:")
+                for exchange in self.conversation_history[-3:]:  # Last 3 exchanges
+                    context_parts.append(f"Customer: {exchange['user']}")
+                    context_parts.append(f"Advisor: {exchange['assistant']}")
+                context_parts.append("")  # Empty line separator
+            
             # Check if user is asking for all services/products
             is_comprehensive_request = any(word in query.lower() for word in [
                 'all', 'list', 'services', 'products', 'everything', 'complete',
@@ -207,11 +294,16 @@ You are a financial advisor. Respond directly. No explanations of rules or think
         # Try up to 3 times with exponential backoff
         for attempt in range(3):
             try:
-                # Create messages for LangChain with proper system prompt
-                messages = [
-                    SystemMessage(content=self.system_prompt),
-                    HumanMessage(content=prompt)
-                ]
+                # Create messages for LangChain with conversation history
+                messages = [SystemMessage(content=self.system_prompt)]
+                
+                # Add conversation history to provide context
+                for exchange in self.conversation_history[-10:]:  # Last 10 exchanges
+                    messages.append(HumanMessage(content=exchange["user"]))
+                    messages.append(HumanMessage(content=exchange["assistant"]))
+                
+                # Add current user message
+                messages.append(HumanMessage(content=prompt))
                 
                 print(f"🤖 Calling DeepSeek-R1 (attempt {attempt + 1}/3) with prompt length: {len(prompt)}")
                 
@@ -222,19 +314,14 @@ You are a financial advisor. Respond directly. No explanations of rules or think
                     response_text = ai_msg.content
                     print(f"🤖 DeepSeek-R1 response: '{response_text}'")
                     
-                    if response_text and len(response_text.strip()) > 10:
-                        # Clean up DeepSeek-R1 response by removing <think> tags
+                    if response_text and len(response_text.strip()) > 5:
+                        # Clean up response by removing <think> tags (for DeepSeek)
                         cleaned_response = self._clean_deepseek_response(response_text)
                         
-                        if cleaned_response and len(cleaned_response.strip()) > 10:
-                            # Check if response is appropriate for a financial advisor
-                            if self._is_appropriate_financial_response(cleaned_response):
-                                # Reset failure count on success
-                                self.ai_failure_count = 0
-                                return cleaned_response.strip()
-                            else:
-                                print("⚠️ DeepSeek-R1 response not appropriate, using rule-based response")
-                                return self._get_rule_based_response(prompt)
+                        if cleaned_response and len(cleaned_response.strip()) > 5:
+                            # Reset failure count on success
+                            self.ai_failure_count = 0
+                            return cleaned_response.strip()
                 
                 print("⚠️ DeepSeek-R1 response too short, using rule-based response")
                 return self._get_rule_based_response(prompt)
@@ -387,12 +474,22 @@ You are a financial advisor. Respond directly. No explanations of rules or think
         # Check if response contains financial advisor keywords
         financial_keywords = [
             "loan", "financing", "savings", "investment", "credit", "bank", "financial",
-            "قرض", "تمويل", "ادخار", "استثمار", "ائتمان", "بنك", "مالي"
+            "funding", "fund", "money", "sar", "ريال", "amount", "cost", "expense",
+            "قرض", "تمويل", "ادخار", "استثمار", "ائتمان", "بنك", "مالي", "مبلغ", "مبلغ"
+        ]
+        
+        # Also check for SDB-specific terms
+        sdb_keywords = [
+            "sdb", "nonprofit", "non-profit", "organization", "charity", "operational",
+            "support", "program", "service", "application", "sharia", "compliant",
+            "منظمة", "جمعية", "خيرية", "دعم", "برنامج", "خدمة", "طلب"
         ]
         
         has_financial_content = any(keyword in response_lower for keyword in financial_keywords)
-        if not has_financial_content:
-            print("⚠️ Response doesn't contain financial content")
+        has_sdb_content = any(keyword in response_lower for keyword in sdb_keywords)
+        
+        if not has_financial_content and not has_sdb_content:
+            print("⚠️ Response doesn't contain financial or SDB content")
             return False
         
         return True
@@ -421,22 +518,28 @@ You are a financial advisor. Respond directly. No explanations of rules or think
         
         # Check for loan-related keywords
         if any(word in user_lower for word in ['loan', 'financing', 'credit', 'قرض', 'تمويل']):
-            if 'working capital' in user_lower or 'opex' in user_lower or 'operational' in user_lower:
+            if 'startup' in user_lower or 'entrepreneur' in user_lower or 'new business' in user_lower or 'رواد الأعمال' in user_lower:
                 if '🔗' not in response and 'http' not in response:
-                    response += "\n\n🔗 **Working Capital Financing:** https://sdb.com.sa/ar/business/finance/working-capital"
-            elif 'business' in user_lower or 'company' in user_lower or 'شركة' in user_lower:
+                    response += "\n\n🔗 **Entrepreneurs Funding:** https://len.sdb.gov.sa/Guest/Login.aspx?key=76BB3FAE-5FEB-437E-A3CD-432EEE7AB4AA"
+            elif 'freelancer' in user_lower or 'freelance' in user_lower or 'work' in user_lower or 'عمل حر' in user_lower:
                 if '🔗' not in response and 'http' not in response:
-                    response += "\n\n🔗 **Business Solutions:** https://sdb.com.sa/ar/business"
+                    response += "\n\n🔗 **Freelancer Funding:** https://lending.sdb.gov.sa/login/unified"
+            elif 'family' in user_lower or 'family' in user_lower or 'أسرة' in user_lower or 'low income' in user_lower:
+                if '🔗' not in response and 'http' not in response:
+                    response += "\n\n🔗 **Family Funding:** https://lending.sdb.gov.sa/login/unified"
+            elif 'business' in user_lower or 'company' in user_lower or 'corporate' in user_lower or 'شركة' in user_lower:
+                if '🔗' not in response and 'http' not in response:
+                    response += "\n\n🔗 **Corporate Funding:** https://len.sdb.gov.sa/Guest/Login.aspx"
         
         # Check for savings-related keywords
         elif any(word in user_lower for word in ['save', 'savings', 'deposit', 'ادخار', 'توفير']):
             if '🔗' not in response and 'http' not in response:
-                response += "\n\n🔗 **Savings Programs:** https://sdb.com.sa/ar/individuals/savings"
+                response += "\n\n🔗 **Zood Savings Program:** https://len.sdb.gov.sa/Guest/Login.aspx?ReturnUrl=%2fRequest%2fLogin.aspxx"
         
-        # Check for investment keywords
-        elif any(word in user_lower for word in ['invest', 'investment', 'استثمار']):
+        # Check for nonprofit/charity keywords
+        elif any(word in user_lower for word in ['nonprofit', 'non-profit', 'charity', 'organization', 'جمعية', 'خيرية', 'منظمة']):
             if '🔗' not in response and 'http' not in response:
-                response += "\n\n🔗 **Investment Solutions:** https://sdb.com.sa/ar/individuals/investments"
+                response += "\n\n🔗 **Non-Profit Funding:** https://len.sdb.gov.sa/Guest/Login.aspx"
         
         return response
     

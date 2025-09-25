@@ -21,16 +21,24 @@ router = APIRouter()
 templates = Jinja2Templates(directory="templates")
 
 # Global instances
-advisor_instance = None
+advisor_instances = {}  # session_id -> advisor_instance
 db_instance = None
 
 
-def get_advisor() -> SDBFinancialAdvisor:
-    """Get advisor instance"""
-    global advisor_instance
-    if advisor_instance is None:
-        advisor_instance = SDBFinancialAdvisor()
-    return advisor_instance
+def get_advisor(session_id: str = None) -> SDBFinancialAdvisor:
+    """Get advisor instance for specific session"""
+    global advisor_instances
+    
+    # Use default session if none provided
+    if not session_id:
+        session_id = "default"
+    
+    # Create new advisor instance for new sessions
+    if session_id not in advisor_instances:
+        advisor_instances[session_id] = SDBFinancialAdvisor()
+        print(f"🆕 Created new advisor instance for session: {session_id}")
+    
+    return advisor_instances[session_id]
 
 
 def get_database() -> SDBDatabase:
@@ -75,11 +83,13 @@ async def health_check():
 
 @router.post("/api/chat", response_model=ChatResponse)
 async def chat_with_advisor(
-    message: ChatMessage,
-    advisor: SDBFinancialAdvisor = Depends(get_advisor)
+    message: ChatMessage
 ):
     """Chat with the SDB financial advisor"""
     try:
+        # Get advisor instance for this session
+        advisor = get_advisor(message.session_id)
+        
         # Generate response
         response = advisor.chat(message.message)
         
