@@ -1,17 +1,17 @@
-# FREE VERSION - No API keys needed!
-# This version uses Hugging Face's free inference API
+# SDB Financial Advisor Environment Variables
 
-# Optional: Hugging Face API Token (for better rate limits)
-# Get free token at: https://huggingface.co/settings/tokens
-# HF_API_TOKEN=your_huggingface_token_here
+# AI/ML Configuration - Hugging Face
+HF_API_TOKEN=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
 
-# Local PostgreSQL Database (Optional - for local development)
-# If not set, will fallback to SQLite
-LOCAL_DATABASE_URL=postgresql://postgres:password@localhost:5432/sdb_advisor
+# Database Configuration (Optional - uses SQLite by default)
+# DATABASE_URL=postgresql://user:password@localhost:5432/sdb_advisor
+# LOCAL_DATABASE_URL=postgresql://postgres:password@localhost:5432/sdb_advisor
 
-# Production PostgreSQL Database (Set automatically by Render)
-# DATABASE_URL=postgresql://user:pass@host:port/dbname
+# Application Configuration
+DEBUG=True
+LOG_LEVEL=info
 
-# Rate Limiting (Optional)
-# MAX_REQUESTS_PER_DAY=50
-# ENABLE_FALLBACK_MODE=true
+# Hugging Face Model Configuration (Optional)
+# HF_MODEL_ID=microsoft/DialoGPT-medium
+# HF_TEMPERATURE=0.7
+# HF_MAX_LENGTH=512

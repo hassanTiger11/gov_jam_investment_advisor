@@ -1,8 +1,25 @@
-python-dotenv>=1.0.0
-huggingface_hub>=0.20.0  # Official Hugging Face library
+# Core FastAPI dependencies
 fastapi>=0.104.0
 uvicorn[standard]>=0.24.0
-jinja2>=3.1.0
 python-multipart>=0.0.6
-psycopg2-binary>=2.9.0  # PostgreSQL driver
-beautifulsoup4>=4.12.0  # HTML parsing
+
+# Template engine
+jinja2>=3.1.0
+
+# Environment management
+python-dotenv>=1.0.0
+
+# AI/ML dependencies
+huggingface_hub>=0.20.0
+langchain-huggingface>=0.0.1
+langchain>=0.1.0
+
+# Database dependencies
+psycopg2-binary>=2.9.0
+
+# HTML parsing (for knowledge extraction)
+beautifulsoup4>=4.12.0
+
+# Development dependencies
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
