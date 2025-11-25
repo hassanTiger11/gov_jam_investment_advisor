@@ -18,7 +18,11 @@ from services.database import SDBDatabase
 router = APIRouter()
 
 # Setup templates
-templates = Jinja2Templates(directory="templates")
+import os
+# Get the project root directory (two levels up from this file)
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+templates_dir = os.path.join(project_root, "templates")
+templates = Jinja2Templates(directory=templates_dir)
 
 # Global instances
 advisor_instances = {}  # session_id -> advisor_instance

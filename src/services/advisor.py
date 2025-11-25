@@ -9,6 +9,7 @@ import re
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from dotenv import load_dotenv
+from .vector_db import SDBVectorDatabase
 
 # Load environment variables
 load_dotenv()
@@ -40,6 +41,10 @@ class SDBFinancialAdvisor:
         # Initialize database
         self.db = SDBDatabase()
         
+        # Initialize vector database for semantic search
+        self.vector_db = SDBVectorDatabase()
+        self.vector_db.auto_populate(self.db)
+        
         # Initialize AI client - DeepSeek as default, Gemini as fallback
         self.gemini_token = os.getenv('GEMINI_API_TOKEN', '')
         self.hf_token = os.getenv('HF_API_TOKEN', '')
@@ -61,6 +66,7 @@ class SDBFinancialAdvisor:
                     do_sample=False,
                     repetition_penalty=1.03,
                     provider="auto",
+                    temprature=0.1,
                 )
                 self.chat_model = ChatHuggingFace(llm=llm)
                 print("✅ DeepSeek-R1 initialized successfully")
@@ -203,7 +209,59 @@ class SDBFinancialAdvisor:
             if hasattr(self.user_profile, key):
                 setattr(self.user_profile, key, value)
     
-    def get_context(self, query: str) -> str:
+    # In src/services/advisor.py, update the get_context method:
+
+    def get_context(self, user_message: str) -> str:
+        """Get relevant context using semantic search"""
+        context_parts = []
+        
+        try:
+            # Use vector database for semantic search
+            if self.vector_db.is_populated():
+                # Search products semantically
+                products = self.vector_db.search_products(user_message, limit=3)
+                if products:
+                    context_parts.append("Relevant Products:")
+                    for product in products:
+                        metadata = product['metadata']
+                        context_parts.append(f"- {metadata.get('name_en', '')}: {metadata.get('category', '')}")
+                
+                # Search FAQ semantically
+                faq_items = self.vector_db.search_faq(user_message, limit=2)
+                if faq_items:
+                    context_parts.append("Relevant FAQ:")
+                    for item in faq_items:
+                        metadata = item['metadata']
+                        context_parts.append(f"Q: {metadata.get('question_en', '')}")
+                        context_parts.append(f"A: {metadata.get('answer_en', '')}")
+                
+                # Search documents semantically
+                documents = self.vector_db.search_documents(user_message, limit=2)
+                if documents:
+                    context_parts.append("Relevant Documents:")
+                    for doc in documents:
+                        metadata = doc['metadata']
+                        context_parts.append(f"- {metadata.get('file_name', '')}")
+            else:
+                # Fallback to traditional search if vector DB is not populated
+                return self._get_traditional_context(user_message)
+        
+        except Exception as e:
+            print(f"⚠️ Vector search failed, falling back to traditional search: {e}")
+            return self._get_traditional_context(user_message)
+        
+        # Add conversation history
+        if self.conversation_history:
+            context_parts.append("Previous conversation context:")
+            for exchange in self.conversation_history[-3:]:
+                context_parts.append(f"Customer: {exchange['user']}")
+                context_parts.append(f"Advisor: {exchange['assistant']}")
+            context_parts.append("")
+        
+        return "\n".join(context_parts)
+
+
+    def _get_traditional_context(self, query: str) -> str:
         """Get relevant context from database and conversation history"""
         context_parts = []
         
@@ -225,7 +283,7 @@ class SDBFinancialAdvisor:
             # Search for relevant products
             products = self.db.search_products(query)
             if products:
-                limit = 15 if is_comprehensive_request else 3
+                limit = len(products) if is_comprehensive_request else 3
                 for product in products[:limit]:
                     context_parts.append(self._format_product_info(product))
             
